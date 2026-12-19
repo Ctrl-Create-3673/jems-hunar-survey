@@ -13,13 +13,11 @@
 <main class="wide">
   <form id="login" class="card" style="max-width:420px;margin:0 auto" novalidate>
     <h1 style="margin-top:0;color:var(--royal);font-size:22px">Survey results</h1>
-    <p class="note">For school management only. Use the same login as the PTM feedback dashboard.</p>
-    <label for="email">Email</label>
-    <input id="email" type="email" autocomplete="username" style="font-size:16px;letter-spacing:0">
-    <label for="pw" style="margin-top:12px">Password</label>
-    <input id="pw" type="password" autocomplete="current-password" style="font-size:16px;letter-spacing:0">
+    <p class="note">For school management only.</p>
+    <label for="its">ITS number</label>
+    <input id="its" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="8 digits">
     <p id="loginMsg" class="msg" role="alert"></p>
-    <button class="btn" id="loginBtn">Sign in</button>
+    <button class="btn" id="loginBtn">Open results</button>
   </form>
 
   <section id="report" hidden>
@@ -53,26 +51,18 @@ const LABEL = { full_year: "Full year Hunar", regular: "Regular classes" };
 const ORDER = ["Nursery", "Junior Kg", "Senior Kg", ...Array.from({ length: 10 }, (_, i) => `Class ${i + 1}`)];
 const clsRank = (c) => (ORDER.indexOf(c) + 1) || 99;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-let token = sessionStorage.getItem("hunar-token");
+let viewer = sessionStorage.getItem("hunar-viewer");
 let rows = [];
 
-async function signIn(email, password) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-    method: "POST", headers: { apikey: SUPABASE_ANON_KEY, "content-type": "application/json" }, body: JSON.stringify({ email, password }),
-  });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error("Incorrect email or password.");
-  return d.access_token;
-}
-
 async function load() {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hunar_results`, {
-    method: "POST", headers: { apikey: SUPABASE_ANON_KEY, authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}",
+  // The server checks the ITS against its own allowed list; nothing is decided in the browser.
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hunar_results_for`, {
+    method: "POST", headers: { apikey: SUPABASE_ANON_KEY, authorization: `Bearer ${SUPABASE_ANON_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ p_its: viewer }),
   });
   const d = await res.json().catch(() => null);
   if (!res.ok) {
-    sessionStorage.removeItem("hunar-token"); token = null;
-    throw new Error(/authori/i.test(d?.message || "") ? "This account cannot see survey results." : "Session expired. Please sign in again.");
+    sessionStorage.removeItem("hunar-viewer"); viewer = null;
+    throw new Error(/authori/i.test(d?.message || "") ? "This ITS number cannot open the results." : "Something went wrong. Please try again.");
   }
   rows = d.sort((a, b) => clsRank(a.class_name) - clsRank(b.class_name) || (a.division || "").localeCompare(b.division || "") || a.full_name.localeCompare(b.full_name));
   render();
@@ -110,13 +100,13 @@ $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("loginMsg").textContent = ""; $("loginBtn").disabled = true;
   try {
-    token = await signIn($("email").value.trim(), $("pw").value);
-    sessionStorage.setItem("hunar-token", token);
-    await load(); show(true);
+    viewer = $("its").value.trim();
+    if (!/^\d{8}$/.test(viewer)) throw new Error("ITS number must be 8 digits");
+    await load(); sessionStorage.setItem("hunar-viewer", viewer); show(true);
   } catch (err) { $("loginMsg").textContent = err.message === "Failed to fetch" ? "No internet connection." : err.message; }
   finally { $("loginBtn").disabled = false; }
 });
-$("signOut").addEventListener("click", () => { sessionStorage.removeItem("hunar-token"); token = null; rows = []; show(false); });
+$("signOut").addEventListener("click", () => { sessionStorage.removeItem("hunar-viewer"); viewer = null; rows = []; $("its").value = ""; show(false); });
 $("refresh").addEventListener("click", () => load().catch((e) => { show(false); $("loginMsg").textContent = e.message; }));
 $("fClass").addEventListener("change", render);
 $("fChoice").addEventListener("change", render);
@@ -128,7 +118,7 @@ $("csv").addEventListener("click", () => {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
-if (token) load().then(() => show(true)).catch((e) => { show(false); $("loginMsg").textContent = e.message; });
+if (viewer) load().then(() => show(true)).catch((e) => { show(false); $("loginMsg").textContent = e.message; });
 </script>
 </body>
 </html>

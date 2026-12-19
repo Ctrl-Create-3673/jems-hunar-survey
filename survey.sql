@@ -54,3 +54,24 @@ end $$;
 revoke all on function public.hunar_lookup(text), public.hunar_submit(text, text), public.hunar_results() from public;
 grant execute on function public.hunar_lookup(text), public.hunar_submit(text, text) to anon, authenticated;
 grant execute on function public.hunar_results() to authenticated;
+
+-- Results by ITS (added 19 Dec 2026, at the school's request): the ITS numbers allowed
+-- to open results.html are kept in hunar_viewers. Fill that table in the SQL editor;
+-- the allowed numbers are deliberately not stored in this public repository.
+create table if not exists public.hunar_viewers (its_id text primary key check (its_id ~ '^[0-9]{8}$'));
+alter table public.hunar_viewers enable row level security;
+revoke all on public.hunar_viewers from anon, authenticated;
+
+create or replace function public.hunar_results_for(p_its text)
+returns table (its_id text, full_name text, class_name text, division text, choice text, updated_at timestamptz)
+language plpgsql stable security definer set search_path = public, sports
+as $$
+begin
+  if not exists (select 1 from public.hunar_viewers v where v.its_id = trim(p_its)) then raise exception 'Not authorised'; end if;
+  return query
+    select s.its_id, s.full_name, s.class_name, s.division, h.choice, h.updated_at
+    from sports.student_profiles s left join public.hunar_survey h on h.its_id = s.its_id
+    where s.is_active;
+end $$;
+revoke all on function public.hunar_results_for(text) from public;
+grant execute on function public.hunar_results_for(text) to anon, authenticated;
