@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hunar Club Survey – Results</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><img src="logo.png" alt="Jamali English Medium School, Dholka" class="logo"></header>
+<main class="wide">
+  <form id="login" class="card" style="max-width:420px;margin:0 auto" novalidate>
+    <h1 style="margin-top:0;color:var(--royal);font-size:22px">Survey results</h1>
+    <p class="note">For school management only. Use the same login as the PTM feedback dashboard.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" style="font-size:16px;letter-spacing:0">
+    <label for="pw" style="margin-top:12px">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" style="font-size:16px;letter-spacing:0">
+    <p id="loginMsg" class="msg" role="alert"></p>
+    <button class="btn" id="loginBtn">Sign in</button>
+  </form>
+
+  <section id="report" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+      <h1 style="margin:0;color:var(--royal);font-size:24px">Hunar Club Survey 2026–27 – Results</h1>
+      <button type="button" class="link" id="signOut">Sign out</button>
+    </div>
+    <div class="stats" id="stats"></div>
+
+    <h2 class="sec">By class</h2>
+    <div class="scroll"><table id="byClass"></table></div>
+
+    <h2 class="sec">All students</h2>
+    <div class="tools">
+      <label>Class <select id="fClass"><option value="">All classes</option></select></label>
+      <label>Answer <select id="fChoice">
+        <option value="">All</option><option value="full_year">Full year Hunar</option><option value="regular">Regular classes</option><option value="none">Not answered</option>
+      </select></label>
+      <button type="button" class="btn" id="csv">Download CSV</button>
+      <button type="button" class="btn" id="refresh">Refresh</button>
+    </div>
+    <div class="scroll"><table id="list"></table></div>
+  </section>
+</main>
+<footer>Together, We Shape Their Future.</footer>
+
+<script src="config.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const LABEL = { full_year: "Full year Hunar", regular: "Regular classes" };
+const ORDER = ["Nursery", "Junior Kg", "Senior Kg", ...Array.from({ length: 10 }, (_, i) => `Class ${i + 1}`)];
+const clsRank = (c) => (ORDER.indexOf(c) + 1) || 99;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let token = sessionStorage.getItem("hunar-token");
+let rows = [];
+
+async function signIn(email, password) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: "POST", headers: { apikey: SUPABASE_ANON_KEY, "content-type": "application/json" }, body: JSON.stringify({ email, password }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error("Incorrect email or password.");
+  return d.access_token;
+}
+
+async function load() {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hunar_results`, {
+    method: "POST", headers: { apikey: SUPABASE_ANON_KEY, authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}",
+  });
+  const d = await res.json().catch(() => null);
+  if (!res.ok) {
+    sessionStorage.removeItem("hunar-token"); token = null;
+    throw new Error(/authori/i.test(d?.message || "") ? "This account cannot see survey results." : "Session expired. Please sign in again.");
+  }
+  rows = d.sort((a, b) => clsRank(a.class_name) - clsRank(b.class_name) || (a.division || "").localeCompare(b.division || "") || a.full_name.localeCompare(b.full_name));
+  render();
+}
+
+function render() {
+  const count = (list, c) => list.filter((r) => (c === "none" ? !r.choice : r.choice === c)).length;
+  const answered = rows.filter((r) => r.choice).length;
+  $("stats").innerHTML = [
+    [answered, `answered of ${rows.length} students`],
+    [count(rows, "full_year"), "want full year Hunar"],
+    [count(rows, "regular"), "want regular classes"],
+    [count(rows, "none"), "not answered yet"],
+  ].map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
+
+  const classes = [...new Set(rows.map((r) => r.class_name))];
+  $("byClass").innerHTML = `<tr><th>Class</th><th class="num">Students</th><th class="num">Full year Hunar</th><th class="num">Regular classes</th><th class="num">Not answered</th></tr>` +
+    classes.map((c) => { const l = rows.filter((r) => r.class_name === c);
+      return `<tr><td>${esc(c)}</td><td class="num">${l.length}</td><td class="num">${count(l, "full_year")}</td><td class="num">${count(l, "regular")}</td><td class="num">${count(l, "none")}</td></tr>`; }).join("");
+
+  const fc = $("fClass");
+  if (fc.options.length === 1) classes.forEach((c) => fc.add(new Option(c, c)));
+  $("list").innerHTML = `<tr><th>ITS</th><th>Name</th><th>Class</th><th>Answer</th><th>Answered on</th></tr>` +
+    filtered().map((r) => `<tr><td>${esc(r.its_id)}</td><td>${esc(r.full_name)}</td><td>${esc(r.class_name)}${r.division ? " – " + esc(r.division) : ""}</td>
+      <td><span class="chip ${r.choice || "none"}">${r.choice ? LABEL[r.choice] : "Not answered"}</span></td>
+      <td>${r.updated_at ? new Date(r.updated_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}</td></tr>`).join("");
+}
+
+const filtered = () => rows.filter((r) => (!$("fClass").value || r.class_name === $("fClass").value) &&
+  (!$("fChoice").value || ($("fChoice").value === "none" ? !r.choice : r.choice === $("fChoice").value)));
+
+function show(loggedIn) { $("login").hidden = loggedIn; $("report").hidden = !loggedIn; }
+
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginMsg").textContent = ""; $("loginBtn").disabled = true;
+  try {
+    token = await signIn($("email").value.trim(), $("pw").value);
+    sessionStorage.setItem("hunar-token", token);
+    await load(); show(true);
+  } catch (err) { $("loginMsg").textContent = err.message === "Failed to fetch" ? "No internet connection." : err.message; }
+  finally { $("loginBtn").disabled = false; }
+});
+$("signOut").addEventListener("click", () => { sessionStorage.removeItem("hunar-token"); token = null; rows = []; show(false); });
+$("refresh").addEventListener("click", () => load().catch((e) => { show(false); $("loginMsg").textContent = e.message; }));
+$("fClass").addEventListener("change", render);
+$("fChoice").addEventListener("change", render);
+$("csv").addEventListener("click", () => {
+  const cell = (v) => { const s = String(v ?? ""); return `"${(/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; }; // guards against spreadsheet formulas
+  const lines = [["ITS", "Name", "Class", "Division", "Answer", "Answered on"], ...filtered().map((r) => [r.its_id, r.full_name, r.class_name, r.division, r.choice ? LABEL[r.choice] : "Not answered", r.updated_at || ""])];
+  const blob = new Blob(["﻿" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "hunar-club-survey-results.csv" });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+if (token) load().then(() => show(true)).catch((e) => { show(false); $("loginMsg").textContent = e.message; });
+</script>
+</body>
+</html>
