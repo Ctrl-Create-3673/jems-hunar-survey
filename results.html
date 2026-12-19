@@ -36,6 +36,7 @@
       <label>Answer <select id="fChoice">
         <option value="">All</option><option value="full_year">Full year Hunar</option><option value="regular">Regular classes</option><option value="none">Not answered</option>
       </select></label>
+      <label><input type="checkbox" id="fRemark"> Only with remarks</label>
       <button type="button" class="btn" id="csv">Download CSV</button>
       <button type="button" class="btn" id="refresh">Refresh</button>
     </div>
@@ -85,13 +86,14 @@ function render() {
 
   const fc = $("fClass");
   if (fc.options.length === 1) classes.forEach((c) => fc.add(new Option(c, c)));
-  $("list").innerHTML = `<tr><th>ITS</th><th>Name</th><th>Class</th><th>Answer</th><th>Answered on</th></tr>` +
+  $("list").innerHTML = `<tr><th>ITS</th><th>Name</th><th>Class</th><th>Answer</th><th>Remark</th><th>Answered on</th></tr>` +
     filtered().map((r) => `<tr><td>${esc(r.its_id)}</td><td>${esc(r.full_name)}</td><td>${esc(r.class_name)}${r.division ? " – " + esc(r.division) : ""}</td>
       <td><span class="chip ${r.choice || "none"}">${r.choice ? LABEL[r.choice] : "Not answered"}</span></td>
+      <td class="remark">${esc(r.remark)}</td>
       <td>${r.updated_at ? new Date(r.updated_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}</td></tr>`).join("");
 }
 
-const filtered = () => rows.filter((r) => (!$("fClass").value || r.class_name === $("fClass").value) &&
+const filtered = () => rows.filter((r) => (!$("fRemark").checked || r.remark) && (!$("fClass").value || r.class_name === $("fClass").value) &&
   (!$("fChoice").value || ($("fChoice").value === "none" ? !r.choice : r.choice === $("fChoice").value)));
 
 function show(loggedIn) { $("login").hidden = loggedIn; $("report").hidden = !loggedIn; }
@@ -110,9 +112,10 @@ $("signOut").addEventListener("click", () => { sessionStorage.removeItem("hunar-
 $("refresh").addEventListener("click", () => load().catch((e) => { show(false); $("loginMsg").textContent = e.message; }));
 $("fClass").addEventListener("change", render);
 $("fChoice").addEventListener("change", render);
+$("fRemark").addEventListener("change", render);
 $("csv").addEventListener("click", () => {
   const cell = (v) => { const s = String(v ?? ""); return `"${(/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; }; // guards against spreadsheet formulas
-  const lines = [["ITS", "Name", "Class", "Division", "Answer", "Answered on"], ...filtered().map((r) => [r.its_id, r.full_name, r.class_name, r.division, r.choice ? LABEL[r.choice] : "Not answered", r.updated_at || ""])];
+  const lines = [["ITS", "Name", "Class", "Division", "Answer", "Remark", "Answered on"], ...filtered().map((r) => [r.its_id, r.full_name, r.class_name, r.division, r.choice ? LABEL[r.choice] : "Not answered", r.remark || "", r.updated_at || ""])];
   const blob = new Blob(["﻿" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "hunar-club-survey-results.csv" });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);

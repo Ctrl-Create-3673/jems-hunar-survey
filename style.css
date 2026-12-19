@@ -15,7 +15,7 @@ footer { text-align: center; padding: 18px; background: var(--royal); color: var
 
 .card { background: #fff; border-radius: 18px; padding: 22px; box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
 label, legend { display: block; font-weight: 600; color: var(--royal); margin-bottom: 8px; font-size: 16px; }
-input:not([type=radio]) { width: 100%; font: inherit; font-size: 22px; letter-spacing: .12em; padding: 12px 14px; border: 2px solid #cbd3e1; border-radius: 12px; }
+input:not([type=radio]):not([type=checkbox]) { width: 100%; font: inherit; font-size: 22px; letter-spacing: .12em; padding: 12px 14px; border: 2px solid #cbd3e1; border-radius: 12px; }
 input:focus-visible, button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
 .btn { width: 100%; margin-top: 16px; min-height: 52px; border: 0; border-radius: 12px; background: var(--royal); color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
 .btn-sun { background: var(--sun); color: var(--royal); }
@@ -55,3 +55,9 @@ td.num, th.num { text-align: right; }
 .chip.regular { background: #fde7c8; color: #8a4b00; }
 .chip.none { background: #eef1f6; color: var(--muted); }
 h2.sec { color: var(--royal); font-size: 18px; margin: 24px 0 8px; }
+.remark-label { margin-top: 18px; }
+.opt-tag { font-weight: 400; color: var(--muted); font-size: 14px; }
+textarea { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border: 2px solid #cbd3e1; border-radius: 12px; resize: vertical; }
+textarea:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+td.remark { max-width: 320px; white-space: pre-wrap; }
+.tools label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 8px; min-height: 42px; margin: 0; font-size: 15px; }

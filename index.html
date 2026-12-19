@@ -35,6 +35,8 @@
       <label class="opt"><input type="radio" name="choice" value="full_year"> <span>Continue Hunar Club for the full year</span></label>
       <label class="opt"><input type="radio" name="choice" value="regular"> <span>Go back to regular classes</span></label>
     </fieldset>
+    <label for="remark" class="remark-label">Remark or suggestion <span class="opt-tag">(optional)</span></label>
+    <textarea id="remark" rows="3" maxlength="500" placeholder="Write here if you want to say something"></textarea>
     <p id="earlier" class="note" hidden></p>
     <p id="choiceMsg" class="msg" role="alert"></p>
     <button class="btn btn-sun" id="sendBtn">Submit</button>
@@ -83,6 +85,7 @@ $("itsForm").addEventListener("submit", async (e) => {
     $("name").textContent = s.full_name;
     $("cls").textContent = s.class_name + (s.division ? ` – ${s.division}` : "");
     document.querySelectorAll("input[name=choice]").forEach((r) => (r.checked = r.value === s.choice));
+    $("remark").value = s.remark || "";
     $("earlier").hidden = !s.choice;
     $("earlier").textContent = s.choice ? `You already answered: “${LABEL[s.choice]}”. You can change it and submit again.` : "";
     $("itsForm").hidden = true;
@@ -102,7 +105,7 @@ $("choiceForm").addEventListener("submit", async (e) => {
   if (!choice) return ($("choiceMsg").textContent = "Please choose one answer");
   busy($("sendBtn"), true);
   try {
-    await rpc("hunar_submit", { p_its: its, p_choice: choice });
+    await rpc("hunar_submit", { p_its: its, p_choice: choice, p_remark: $("remark").value.trim() });
     $("doneWhat").textContent = `Your answer: ${LABEL[choice]}`;
     $("choiceForm").hidden = true;
     $("done").hidden = false;
